@@ -15,22 +15,11 @@ stages :
     - job: example
       continueOnError: false
       steps:
-      - task: Bash@3
-        displayName: 'Example PR Comment'
-        inputs:
-          targetType: 'inline'
-          script: |
-            COMMENT=$(echo "Test PR comment from Azure DevOps Pipeline")
-            
-            ADO_API=$(echo "$(System.CollectionUri)$(System.TeamProject)/_apis/git/repositories/$(Build.Repository.Name)/pullRequests/1/threads?api-version=7.1-preview.1")
-            echo $ADO_API
-            echo $(System.PullRequest.PullRequestNumber)
-            PR_COMMENT=$(jq --arg comment "$COMMENT" '.comments[0].content = $comment' <<< '{"comments": [{"parentCommentId": 0,"content": "","commentType": 1}],"status": 1}')
 
-            curl --request POST "$ADO_API" \
-            --header "Content-Type: application/json" \
-            --header "Accept: application/json" \
-            --header "Authorization: Bearer $SYSTEM_ACCESSTOKEN" \
-            --data "$PR_COMMENT" \
-        env:
-          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      - task: HCLAppScanOnCloud@2
+        inputs:
+          AppSecTestService: 'ASoC'
+          applications: 'f099bbb6-f82e-4139-bc59-db6be079d78e'
+          scanname: 'Test ADO'
+          scantype: 'static'
+          scanMethod: 'IRX'
