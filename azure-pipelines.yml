@@ -1,25 +1,31 @@
-# Starter pipeline
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
-
-
-name: $(BuildDefinitionName)_$(date:yyyyMMdd)$(rev:.r)
-
-trigger: 
-  - azure-pipelines3
-
-stages :
+stages:
   - stage: example
     jobs:
-    - job: example
-      continueOnError: false
-      steps:
+      - job: example
+        continueOnError: false
+        steps:
 
-      - task: HCLAppScanOnCloud@2
-        inputs:
-          AppSecTestService: 'ASoC'
-          applications: 'f099bbb6-f82e-4139-bc59-db6be079d78e'
-          scanname: 'Test ADO'
-          scantype: 'static'
-          scanMethod: 'IRX'
+          # ================================================================
+          # FULL SCAN (CI / manual runs)
+          # ================================================================
+
+          - checkout: self
+            fetchDepth: 0
+
+          - script: |
+              set -e
+              BRANCH="${BUILD_SOURCEBRANCH#refs/heads/}"
+              git checkout -B "$BRANCH" "$BUILD_SOURCEVERSION"
+              echo "Branch: $(git branch --show-current)"
+              echo "Commit: $(git rev-parse HEAD)"
+            workingDirectory: '$(Build.SourcesDirectory)'
+            displayName: 'Restore Git branch context for AppScan'
+            condition: startsWith(variables['Build.SourceBranch'], 'refs/heads/')
+
+          - task: HCLAppScanOnCloud@2
+            inputs:
+              AppSecTestService: 'ASoC'
+              applications: 'f099bbb6-f82e-4139-bc59-db6be079d78e'
+              scanname: 'Test ADO'
+              scantype: 'static'
+              scanMethod: 'IRX'
