@@ -1,37 +1,31 @@
-# Starter pipeline
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
-
-
-name: $(BuildDefinitionName)_$(date:yyyyMMdd)$(rev:.r)
-
-pr: 
-  - azure-pipelines4
-
-stages :
+stages:
   - stage: example
     jobs:
-    - job: example
-      continueOnError: false
-      steps:
-      - task: Bash@3
-        displayName: 'Example PR Comment'
-        inputs:
-          targetType: 'inline'
-          script: |
-            COMMENT=$(echo "Test PR comment from Azure DevOps Pipeline")
-            
-            ADO_API=$(echo "$(System.CollectionUri)$(System.TeamProject)/_apis/git/repositories/$(Build.Repository.Name)/pullRequests/1/threads?api-version=7.1-preview.1")
-            echo $ADO_API
-            echo $SYSTEM_PR_ID
-            PR_COMMENT=$(jq --arg comment "$COMMENT" '.comments[0].content = $comment' <<< '{"comments": [{"parentCommentId": 0,"content": "","commentType": 1}],"status": 1}')
+      - job: example
+        continueOnError: false
+        steps:
 
-            curl --request POST "$ADO_API" \
-            --header "Content-Type: application/json" \
-            --header "Accept: application/json" \
-            --header "Authorization: Bearer $SYSTEM_ACCESSTOKEN" \
-            --data "$PR_COMMENT" \
-        env:
-          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
-          SYSTEM_PR_ID: $(System.PullRequest.PullRequestId)
+          # ================================================================
+          # FULL SCAN (CI / manual runs)
+          # ================================================================
+
+          - checkout: self
+            fetchDepth: 0
+
+          - script: |
+              set -e
+              BRANCH="${BUILD_SOURCEBRANCH#refs/heads/}"
+              git checkout -B "$BRANCH" "$BUILD_SOURCEVERSION"
+              echo "Branch: $(git branch --show-current)"
+              echo "Commit: $(git rev-parse HEAD)"
+            workingDirectory: '$(Build.SourcesDirectory)'
+            displayName: 'Restore Git branch context for AppScan'
+            condition: startsWith(variables['Build.SourceBranch'], 'refs/heads/')
+
+          - task: HCLAppScanOnCloud@2
+            inputs:
+              AppSecTestService: 'ASoC'
+              applications: 'f099bbb6-f82e-4139-bc59-db6be079d78e'
+              scanname: 'Test ADO'
+              scantype: 'static'
+              scanMethod: 'IRX'
